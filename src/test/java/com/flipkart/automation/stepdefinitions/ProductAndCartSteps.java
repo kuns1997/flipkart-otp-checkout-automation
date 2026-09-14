@@ -1,0 +1,152 @@
+package com.flipkart.automation.stepdefinitions;
+
+import com.flipkart.automation.chatbot.ChatbotHelper;
+import com.flipkart.automation.context.TestContext;
+import com.flipkart.automation.exceptions.ProductUnavailableException;
+import com.flipkart.automation.pages.CartPage;
+import com.flipkart.automation.pages.ProductPage;
+import io.cucumber.java.en.And;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import org.junit.jupiter.api.Assertions;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class ProductAndCartSteps {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductAndCartSteps.class);
+
+    private final TestContext testContext;
+    private final ChatbotHelper chatbotHelper;
+    private ProductPage productPage;
+    private CartPage cartPage;
+    private int cartCountBeforeAdd;
+
+    public ProductAndCartSteps(TestContext testContext) {
+        this.testContext = testContext;
+        this.chatbotHelper = new ChatbotHelper();
+    }
+
+    private ProductPage productPage() {
+        if (productPage == null) {
+            productPage = new ProductPage(testContext.getDriver());
+        }
+        return productPage;
+    }
+
+    private CartPage cartPage() {
+        if (cartPage == null) {
+            cartPage = new CartPage(testContext.getDriver());
+        }
+        return cartPage;
+    }
+
+    @Given("I search for {string} and open the first product")
+    public void i_search_for_and_open_the_first_product(String searchTerm) {
+        try {
+            productPage().searchAndOpenProduct(searchTerm);
+        } catch (ProductUnavailableException e) {
+            log.error("Product unavailable during search/open: {}", e.getMessage());
+            log.error("Chatbot diagnosis:\n{}", chatbotHelper.diagnose(
+                    "Product selection", "I search for and open the first product", e));
+            throw e;
+        }
+    }
+
+    @When("I capture the product details and add it to the cart")
+    public void i_capture_the_product_details_and_add_it_to_the_cart() {
+        testContext.setProductName(productPage().captureProductName());
+        testContext.setProductPrice(productPage().captureProductPrice());
+        testContext.setProductId(productPage().captureProductIdFromUrl());
+        testContext.setProductQuantity(1);
+
+        try {
+            productPage().addToCart();
+        } catch (ProductUnavailableException e) {
+            log.error("Product went out of stock while adding to cart: {}", e.getMessage());
+            log.error("Chatbot diagnosis:\n{}", chatbotHelper.diagnose(
+                    "Add to cart", "I capture the product details and add it to the cart", e));
+            throw e;
+        }
+        log.info("Captured product: id={}, name={}, price={}",
+                testContext.getProductId(), testContext.getProductName(), testContext.getProductPrice());
+    }
+
+    @And("I go to the cart page")
+    public void i_go_to_the_cart_page() {
+        productPage().goToCart();
+    }
+
+    @Then("the cart should show the product with correct price and quantity")
+    public void the_cart_should_show_the_product_with_correct_price_and_quantity() {
+        cartPage().verifyProductDetails(
+                testContext.getProductName(), testContext.getProductPrice(), testContext.getProductQuantity());
+    }
+
+    @And("the cart count should reflect {int} item(s)")
+    public void the_cart_count_should_reflect_items(int expectedCount) {
+        int actualCount = cartPage().readCartCount();
+        Assertions.assertEquals(expectedCount, actualCount,
+                "Cart count badge did not reflect the expected number of items.");
+    }
+
+    @And("I record the cart total before checkout")
+    public void i_record_the_cart_total_before_checkout() {
+        testContext.setCartTotalBeforeDiscount(cartPage().readOrderTotal());
+        log.info("Recorded cart total before checkout: {}", testContext.getCartTotalBeforeDiscount());
+    }
+
+    @When("I proceed to place the order from the cart")
+    public void i_proceed_to_place_the_order_from_the_cart() {
+        cartPage().placeOrder();
+    }
+
+    // ---------------------------------------------------------------
+    // Negative scenarios
+    // ---------------------------------------------------------------
+
+    private boolean productUnavailableDetected;
+
+    @Given("I search for the out-of-stock product {string}")
+    public void i_search_for_the_out_of_stock_product(String searchTerm) {
+        try {
+            productPage().searchAndOpenProduct(searchTerm);
+        } catch (ProductUnavailableException e) {
+            productUnavailableDetected = true;
+            log.info("Correctly detected out-of-stock product on open: {}", e.getMessage());
+        }
+    }
+
+    @When("I attempt to add the out-of-stock product to the cart")
+    public void i_attempt_to_add_the_out_of_stock_product_to_the_cart() {
+        if (productUnavailableDetected) {
+            // Already halted at open-product stage; nothing further to attempt.
+            return;
+        }
+        try {
+            productPage().addToCart();
+        } catch (ProductUnavailableException e) {
+            productUnavailableDetected = true;
+            log.info("Correctly detected out-of-stock product on add-to-cart: {}", e.getMessage());
+        }
+    }
+
+    @Then("the automation should halt with a clear out-of-stock error")
+    public void the_automation_should_halt_with_a_clear_out_of_stock_error() {
+        Assertions.assertTrue(productUnavailableDetected,
+                "Expected ProductUnavailableException to be raised for an out-of-stock product.");
+    }
+
+    @When("I click place order twice in quick succession")
+    public void i_click_place_order_twice_in_quick_succession() {
+        cartPage().placeOrder();
+        try {
+            cartPage().placeOrder();
+            log.warn("Second PLACE ORDER click did not throw - verify manually that only one order was created.");
+        } catch (RuntimeException e) {
+            log.info("Second PLACE ORDER click correctly had no effect (page had already navigated on): {}",
+                    e.getMessage());
+        }
+    }
+}
