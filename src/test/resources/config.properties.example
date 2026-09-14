@@ -1,0 +1,68 @@
+# =====================================================================
+# Config template. Copy this file to "config.properties" (same folder)
+# and fill in real values there. "config.properties" is gitignored and
+# must NEVER be committed - only this .example file lives in source
+# control, with placeholders only.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Application under test
+# ---------------------------------------------------------------------
+app.base.url=http://localhost:4000/login
+app.login.identifier=your_flipkart_login_email_or_phone@example.com
+
+# ---------------------------------------------------------------------
+# Selenium / browser
+# ---------------------------------------------------------------------
+browser=chrome
+browser.headless=false
+implicit.wait.seconds=10
+explicit.wait.seconds=20
+
+# ---------------------------------------------------------------------
+# Gmail API - OTP retrieval
+# Credentials come from a Google Cloud OAuth Client (Desktop app type)
+# downloaded as gmail-oauth-credentials.json (gitignored, see README).
+# GmailOtpReader reads the client id/secret out of that JSON file at
+# runtime and performs the OAuth flow; the resulting refresh token is
+# cached under gmail-token-store/ (also gitignored) so subsequent runs
+# do not require re-consenting in a browser.
+#
+# The sandbox app (sandbox-app/) emails the OTP to this same account
+# (a loopback: it sends to itself via Gmail SMTP), so
+# gmail.otp.sender.filter below matches gmail.account itself. Pointing
+# app.base.url at real Flipkart instead would need this filter changed
+# to Flipkart's actual OTP sender address.
+# ---------------------------------------------------------------------
+gmail.account=kunalshinde12388@gmail.com
+gmail.oauth.credentials.file=gmail-oauth-credentials.json
+gmail.oauth.tokens.directory=gmail-token-store
+gmail.otp.sender.filter=kunalshinde12388@gmail.com
+gmail.otp.subject.filter=OTP
+gmail.otp.regex=\\b(\\d{4,6})\\b
+gmail.otp.poll.interval.seconds=2
+gmail.otp.timeout.seconds=60
+
+# ---------------------------------------------------------------------
+# ChatGPT-powered diagnostic chatbot
+# API key must come from an environment variable (OPENAI_API_KEY) or a
+# local, gitignored config.properties - never hardcode it in code.
+# ---------------------------------------------------------------------
+chatbot.enabled=true
+chatbot.provider=openai
+chatbot.model=gpt-4o-mini
+chatbot.api.key.env.var=OPENAI_API_KEY
+chatbot.api.base.url=https://api.openai.com/v1/chat/completions
+chatbot.request.timeout.seconds=30
+
+# ---------------------------------------------------------------------
+# Checkout / payment test data (dummy - no real transaction)
+# ---------------------------------------------------------------------
+checkout.delivery.pincode=400001
+checkout.delivery.address.line1=123 Test Street
+checkout.delivery.city=Mumbai
+checkout.delivery.state=Maharashtra
+payment.dummy.name.on.card=Test User
+payment.dummy.card.number=4111111111111111
+payment.dummy.cvv=123
+payment.dummy.expiry=12/29
