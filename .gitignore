@@ -1,0 +1,31 @@
+# Build output
+target/
+*.class
+
+# Real secrets - never commit. Only config.properties.example is tracked.
+src/test/resources/config.properties
+gmail-oauth-credentials.json
+gmail-token-store/
+tokens/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Logs & reports
+logs/
+*.log
+target/cucumber-reports/
+target/surefire-reports/
+
+# Sandbox app (Node)
+sandbox-app/node_modules/
+sandbox-app/.env
+
+# OS
+.DS_Store
+Thumbs.db

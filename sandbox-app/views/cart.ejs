@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head><title>Cart - Flipkart Sandbox</title></head>
+<body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+  <%- include('partials/header') %>
+  <div style="padding:20px;">
+    <% if (cart.length === 0) { %>
+      <div id="empty-cart-message">Your cart is empty.</div>
+    <% } else { %>
+      <% cart.forEach(function(item, idx) { %>
+        <div class="cart-item" style="border-bottom:1px solid #eee;padding:10px 0;">
+          <div id="cart-item-title" class="cart-item-title"><%= item.name %></div>
+          <div id="cart-item-price" class="cart-item-price">&#8377;<%= item.price %></div>
+          <select id="cart-item-qty" class="cart-item-qty" disabled>
+            <option value="<%= item.qty %>" selected><%= item.qty %></option>
+          </select>
+        </div>
+      <% }) %>
+      <div id="order-total" style="font-size:18px;font-weight:bold;margin:15px 0;">Total: &#8377;<%= total %></div>
+      <form action="/cart/place-order" method="POST">
+        <button id="place-order-btn" type="submit" style="padding:10px 20px;background:#fb641b;color:#fff;border:none;">PLACE ORDER</button>
+      </form>
+    <% } %>
+  </div>
+</body>
+</html>

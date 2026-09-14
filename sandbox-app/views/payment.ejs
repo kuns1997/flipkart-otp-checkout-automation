@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head><title>Payment - Flipkart Sandbox</title></head>
+<body style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+  <%- include('partials/header') %>
+  <div style="padding:20px;">
+    <h3>Payment (Test / Dummy - no real transaction)</h3>
+    <div>Amount payable: &#8377;<%= total %></div>
+
+    <% if (paymentError) { %>
+      <div id="payment-error" style="color:#b00020;margin:10px 0;">
+        Payment Failed: card declined. Please check your card details.
+      </div>
+    <% } %>
+
+    <form action="/payment/submit" method="POST">
+      <input id="name-on-card" name="nameOnCard" placeholder="Name on card" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <input id="card-number" name="cardNumber" placeholder="Card number" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <input id="cvv" name="cvv" placeholder="CVV" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <input id="expiry" name="expiry" placeholder="MM/YY" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <button id="pay-btn" type="submit" style="padding:10px 20px;background:#fb641b;color:#fff;border:none;">PAY &#8377;<%= total %></button>
+    </form>
+
+    <p style="color:#777;font-size:12px;">Use test card 4111111111111111 for a successful payment.</p>
+  </div>
+</body>
+</html>
