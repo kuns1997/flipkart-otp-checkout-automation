@@ -1,49 +1,62 @@
 # Flipkart OTP Checkout Automation
 
-Selenium + Java + Cucumber end-to-end test automation for the Flipkart-style
-purchase flow: **OTP-based login (via the Gmail API) -> product search ->
+Selenium + Java + Cucumber end-to-end test automation for the Flipkart
+purchase flow: **OTP-based login on real Flipkart -> product search ->
 cart -> checkout -> dummy payment -> order confirmation**, with a
 ChatGPT-powered diagnostic assistant wired into every failure path.
 
-## Why a local sandbox app instead of production Flipkart
+## Why real Flipkart for login/search/cart/checkout, but a local sandbox for payment
 
 Production Flipkart has no test/sandbox payment gateway - a real order
-requires a real payment. That makes a fully green "Payment Done" run
-impossible to demonstrate against the live site, and its auto-generated,
-frequently-rotated CSS classes make locators brittle regardless. `sandbox-app/`
-is a small local Node/Express app (`sandbox-app/server.js`) that mirrors the
-same login -> search -> product -> cart -> checkout -> payment ->
-confirmation flow with stable element ids and a deterministic dummy-payment
-outcome (a fixed test card number always succeeds, any other value fails
-cleanly) - so the suite has a real target it can pass against end to end.
-The framework is otherwise generic: point `app.base.url` at any site with
-matching page structure (including real Flipkart, with updated locators) and
-it will run the same way.
+requires a real card charge. So this suite runs login, product search,
+cart, and checkout/address against the **real** `flipkart.com` (locators
+were captured by live-driving a real browser through each screen - see
+"Adjusting locators" below), and only at the payment step deliberately
+navigates away to a small local dummy-payment simulator
+(`sandbox-app/`, Node/Express) instead of submitting a card to Flipkart's
+actual payment processor. The sandbox's card number `4111111111111111`
+always succeeds; anything else fails cleanly with no order created -
+giving the suite a deterministic "Payment Done" outcome to assert against,
+which is otherwise impossible to demonstrate against a real e-commerce
+site.
 
-## Why OTP login via the Gmail API
+## OTP retrieval: two independent mechanisms
 
-Flipkart's login is OTP-only for many accounts, so a UI automation suite
-that starts *after* login can't run unattended in CI - a human has to type
-in the code every run. `GmailOtpReader` closes that gap: it reads the OTP
-straight out of the inbox that receives it, via the Gmail API, so the whole
-flow (login through payment confirmation) can run start-to-finish with no
-manual step. The Gmail integration is real, not mocked: the sandbox app
-sends the OTP email over real Gmail SMTP to the same account
-`GmailOtpReader` reads from (a loopback), so this exercises the actual
-OAuth + IMAP-search + regex-extraction path end to end.
+Flipkart's login is OTP-only for accounts using its "Use Email-ID" login
+path, so a UI suite that starts *after* login can't run unattended - a
+human has to type in the code every run. Two independent ways to close
+that gap are provided; `otp.retrieval.method` in config.properties picks
+one:
+
+- **`api`** (default) - `GmailOtpReader`: headless, uses the Gmail API
+  with its own one-time OAuth consent (a Google Cloud "Desktop app"
+  credential - see Setup below). No browser tab, no interactive Gmail
+  session needed at run time. CI-friendly.
+- **`tab`** - `GmailTabOtpReader`: opens Gmail's web UI in a second tab
+  of the *same* browser Selenium is already driving, searches for the
+  OTP email, opens it, and reads the code straight off the rendered
+  page - then closes that tab and switches back. This needs Chrome
+  launched against a profile directory (`chrome.user.data.dir`) that has
+  already been **manually signed into Gmail once** - see "Gmail tab OTP
+  setup" below.
+
+Both read from a real inbox, not a mock - whichever Flipkart account you
+configure (`gmail.account`) needs an actual OTP-by-email login to work
+against.
 
 ## Project layout
 
 ```
 src/test/java/com/flipkart/automation/
   config/           ConfigReader - loads config.properties, env-var overrides/secrets
-  gmail/            GmailOtpReader - OAuth + Gmail search/read + waitForOtp polling
+  gmail/            GmailOtpReader (Gmail API + OAuth) and
+                     GmailTabOtpReader (drives Gmail's web UI in a second tab)
   exceptions/       OtpTimeoutException, GmailAuthenticationException, CheckoutException,
                      PaymentException, ProductUnavailableException
   chatbot/          ChatbotHelper - ChatGPT diagnostic escalation for failures
   context/          TestContext - per-scenario shared state (PicoContainer-injected)
-  pages/            Page Object Models: LoginPage, ProductPage, CartPage, CheckoutPage,
-                     PaymentPage, OrderConfirmationPage
+  pages/            Page Object Models: LoginPage, ProductPage, CartPage (real Flipkart),
+                     CheckoutPage (WIP, see below), PaymentPage, OrderConfirmationPage (sandbox)
   stepdefinitions/  LoginSteps, ProductAndCartSteps, CheckoutSteps, PaymentSteps
   hooks/            Hooks - WebDriver lifecycle, failure screenshots, chatbot escalation
   runners/          TestRunner - JUnit 5 platform suite entry point
@@ -55,70 +68,93 @@ src/test/resources/
   features/
     login.feature
     flipkart_end_to_end_purchase.feature
+sandbox-app/        local dummy payment gateway simulator (Node/Express) - payment step only
 ```
+
+## Current status / known gaps
+
+`LoginPage`, `ProductPage`, and `CartPage` locators were captured by
+live-driving a real browser through real Flipkart (search, product detail,
+add-to-cart, cart, and triggering the login modal from "Place Order" all
+confirmed working). `CheckoutPage` still has placeholder locators from an
+earlier design and has **not yet** been updated against real Flipkart's
+post-login address/order-summary screen - completing a real login was
+blocked mid-session on manually relaying OTP codes (see "OTP retrieval"
+above). Treat `CheckoutPage` as the next thing to live-verify before
+trusting the full `@positive @smoke` end-to-end scenario.
 
 ## Setup
 
-0. **Start the sandbox app** (needs Node.js 18+):
+0. **Start the sandbox app** (needs Node.js 18+) - payment step only:
    ```
    cd sandbox-app
    npm install
-   cp .env.example .env   # fill in GMAIL_APP_PASSWORD (see below)
-   npm start              # serves http://localhost:4000/login
+   cp .env.example .env
+   npm start              # serves http://localhost:4000/payment
    ```
-   `GMAIL_APP_PASSWORD` is a Google Account **App Password** (Google Account ->
-   Security -> 2-Step Verification -> App passwords), separate from the OAuth
-   client used by `GmailOtpReader` - it's only used for SMTP auth to send the
-   OTP email. Never hardcode it; it's read from `sandbox-app/.env` (gitignored)
-   or the environment.
-1. **Java 17 + Maven**, then `mvn test` from the project root (with the
+1. **Java 17+ and Maven**, then `mvn test` from the project root (with the
    sandbox running).
-2. **Gmail OAuth credential**: in Google Cloud Console, create an OAuth
-   Client of type "Desktop app", download its JSON, and save it as
-   `gmail-oauth-credentials.json` at the project root (gitignored - never
-   commit it). `GmailOtpReader` reads the client id/secret out of this file
-   at runtime and runs the standard OAuth installed-app flow once; the
-   resulting token is cached under `gmail-token-store/` (also gitignored)
-   and silently refreshed by Google's own client library on every run after
-   that - no manual token handling.
-3. **Config**: copy `src/test/resources/config.properties.example` to
-   `src/test/resources/config.properties` and fill in real values
-   (`gmail.account`, `gmail.otp.sender.filter`, checkout/payment test data,
-   etc.). This file is gitignored.
+2. **Config**: copy `src/test/resources/config.properties.example` to
+   `src/test/resources/config.properties` and fill in real values. This
+   file is gitignored.
+3. **Pick an OTP mechanism** (`otp.retrieval.method`):
+   - `api`: in Google Cloud Console, create an OAuth Client of type
+     "Desktop app", download its JSON, save it as
+     `gmail-oauth-credentials.json` at the project root (gitignored -
+     never commit it). `GmailOtpReader` reads the client id/secret out of
+     this file at runtime and runs the OAuth installed-app flow once; the
+     resulting token is cached under `gmail-token-store/` (also
+     gitignored) and silently refreshed on every subsequent run.
+   - `tab`: see "Gmail tab OTP setup" immediately below.
 4. **ChatGPT chatbot**: set an `OPENAI_API_KEY` environment variable. The
    key name it reads from is itself just a name stored in config
-   (`chatbot.api.key.env.var`) - the secret value never touches config.properties
-   or the codebase. If unset, diagnostics are skipped (non-fatal).
+   (`chatbot.api.key.env.var`) - the secret value never touches
+   config.properties or the codebase. If unset, diagnostics are skipped
+   (non-fatal).
 
 Any `config.properties` key can also be overridden by an environment
 variable of the same name, upper-cased with dots as underscores
 (`gmail.account` -> `GMAIL_ACCOUNT`) - the mechanism `ConfigReader` uses to
 resolve secrets without ever hardcoding them.
 
-### Sandbox app reference
+### Gmail tab OTP setup (only needed for `otp.retrieval.method=tab`)
 
-`sandbox-app/server.js` has a fixed, in-memory catalog:
+`GmailTabOtpReader` opens `gmail.tab.inbox.url` in a second browser tab and
+expects the inbox to already be loaded - a fresh WebDriver profile has no
+saved Google session, so without this setup it just shows a sign-in page
+and the suite fails fast with a clear `GmailAuthenticationException`
+rather than a confusing timeout.
 
-| Product | Price | Stock |
-|---|---|---|
-| boAt Rockerz 255 Pro+ Bluetooth Headset | ₹1499 | in stock |
-| Discontinued Test SKU 000000 | ₹999 | out of stock |
+1. Pick (or create) a dedicated local directory to serve as a Chrome
+   profile solely for this automation, e.g. `C:\selenium-chrome-profile`.
+   Set `chrome.user.data.dir` in config.properties to that path.
+2. Launch Chrome yourself, manually, pointed at that same directory:
+   ```
+   chrome.exe --user-data-dir="C:\selenium-chrome-profile"
+   ```
+3. Sign into Gmail as `gmail.account` in that window, then close Chrome
+   completely.
+4. Adjust `gmail.tab.inbox.url`'s `/u/N/` index if needed - it must match
+   which slot that Google account occupies in this profile (`/u/0/` if
+   it's the only/first account signed in, `/u/1/` for the second, etc.).
 
-Dummy payment: card number `4111111111111111` always succeeds; any other
-value fails with a "Payment Failed" banner and no order is created.
-Pincode `000000` (or anything not 6 digits) is rejected as an invalid
-delivery address. These are exactly the values the feature files and
-`config.properties.example` use.
+From then on, `Hooks` launches Chrome against this same profile
+(`--user-data-dir` / `--profile-directory`), so the Gmail tab opens
+already signed in. Never point `chrome.user.data.dir` at your own everyday
+Chrome profile - Chrome refuses to run two instances against the same
+profile directory at once, so this must be a separate, dedicated profile.
 
 ### Adjusting locators
 
-`pages/*.java` currently targets `sandbox-app`'s stable element ids
-(`#request-otp-btn`, `#add-to-cart-btn`, etc. - see the views under
-`sandbox-app/views/`). To point this suite at real Flipkart instead, set
-`app.base.url` accordingly and update these locators: Flipkart ships
-auto-generated, frequently-rotated CSS class names, so **verify locators
-against the live DOM via browser devtools** rather than assuming any
-particular class name is stable.
+`LoginPage`, `ProductPage`, and `CartPage` target real Flipkart
+(`app.base.url`). Flipkart ships auto-generated, frequently-rotated CSS
+class names (its price/title/button elements use an atomic CSS-in-JS
+system with short generated classes, not semantic component classes), so
+locators favor stable attributes and visible text where possible - but
+**verify against the live DOM via browser devtools** before relying on
+them, especially after any Flipkart UI change. `PaymentPage` and
+`OrderConfirmationPage` target the local sandbox (`payment.sandbox.base.url`)
+and use its own stable element ids (see `sandbox-app/views/*.ejs`).
 
 ## Data flow through a scenario
 
@@ -141,22 +177,28 @@ PaymentSteps: confirmed order amount == TestContext.orderSummaryTotal
 
 ## OTP polling logic
 
-`GmailOtpReader.waitForOtp(senderFilter, timeoutSeconds)` polls every
-`gmail.otp.poll.interval.seconds` (default 2s), searching Gmail for an
-**unread** message from `senderFilter`, extracting the plain-text body, and
-regex-matching a 4-6 digit code (`gmail.otp.regex`). Every attempt is
-logged. On success the matched email is marked read so it isn't re-matched
-by a later scenario. If no match arrives before `timeoutSeconds`, it throws
-`OtpTimeoutException` with a clear message; `LoginSteps` catches this,
-routes the failure to `ChatbotHelper.diagnose(...)`, logs the diagnosis, and
-re-throws so the scenario fails loudly rather than hanging.
+Both mechanisms share the same shape: poll every
+`gmail.otp.poll.interval.seconds` (default 2s) for a message matching
+`gmail.otp.sender.filter`, regex-extract a 4-6 digit code
+(`gmail.otp.regex`), and throw `OtpTimeoutException` with a clear message
+if nothing matches before `gmail.otp.timeout.seconds`. Every attempt is
+logged. `LoginSteps` catches both `OtpTimeoutException` and
+`GmailAuthenticationException`, routes the failure to
+`ChatbotHelper.diagnose(...)`, logs the diagnosis, and re-throws so the
+scenario fails loudly rather than hanging.
+
+`GmailOtpReader` (api) additionally marks the matched email read on
+success, so a later scenario doesn't re-match the same message.
+`GmailTabOtpReader` (tab) re-runs a Gmail search (`from:(...) newer_than:1d`)
+each poll and always opens the newest result, so it naturally picks up the
+latest OTP without needing to track read/unread state itself.
 
 ## Error handling
 
 | Failure | Exception | Where caught | Chatbot escalation |
 |---|---|---|---|
 | OTP never arrives | `OtpTimeoutException` | `LoginSteps` | yes |
-| Gmail OAuth/token failure | `GmailAuthenticationException` | `LoginSteps` | yes |
+| Gmail OAuth failure, or Gmail tab not signed in | `GmailAuthenticationException` | `LoginSteps` | yes |
 | Product out of stock | `ProductUnavailableException` | `ProductAndCartSteps` | yes |
 | Cart/checkout data mismatch or missing element | `CheckoutException` | `CheckoutSteps` | yes |
 | Payment not confirmed | `PaymentException` | `PaymentSteps` | yes |
@@ -193,5 +235,5 @@ Positive and negative scenarios for every stage live in
 Run everything: `mvn test`. Run just one tag: add
 `-Dcucumber.filter.tags="@positive"` (or `@negative`, `@login`, `@e2e`).
 
-Payment uses Flipkart's own dummy/test payment fields only - no real
-payment gateway is contacted anywhere in this suite.
+Payment uses a local dummy/test payment gateway only - no real payment
+processor is contacted anywhere in this suite.
