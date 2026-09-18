@@ -6,6 +6,7 @@ import com.flipkart.automation.context.TestContext;
 import com.flipkart.automation.exceptions.GmailAuthenticationException;
 import com.flipkart.automation.exceptions.OtpTimeoutException;
 import com.flipkart.automation.gmail.GmailOtpReader;
+import com.flipkart.automation.gmail.GmailTabOtpReader;
 import com.flipkart.automation.pages.LoginPage;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -54,20 +55,37 @@ public class LoginSteps {
 
         String otp;
         try {
-            otp = new GmailOtpReader().waitForOtp(senderFilter, timeoutSeconds);
+            otp = fetchOtp(senderFilter, timeoutSeconds);
         } catch (OtpTimeoutException e) {
             log.error("OTP retrieval timed out: {}", e.getMessage());
             String diagnosis = chatbotHelper.diagnose("OTP login", "I fetch and enter the OTP from Gmail", e);
             log.error("Chatbot diagnosis:\n{}", diagnosis);
             throw e;
         } catch (GmailAuthenticationException e) {
-            log.error("Gmail API authentication failed: {}", e.getMessage());
+            log.error("Gmail authentication failed: {}", e.getMessage());
             String diagnosis = chatbotHelper.diagnose("OTP login", "I fetch and enter the OTP from Gmail", e);
             log.error("Chatbot diagnosis:\n{}", diagnosis);
             throw e;
         }
 
         loginPage().enterOtp(otp);
+    }
+
+    /**
+     * Dispatches to whichever OTP retrieval mechanism {@code otp.retrieval.method}
+     * selects: "api" (GmailOtpReader, Gmail API + OAuth, headless/CI-friendly) or
+     * "tab" (GmailTabOtpReader, drives Gmail's web UI in a second browser tab -
+     * needs chrome.user.data.dir already signed into Gmail). See README
+     * "OTP retrieval mechanisms".
+     */
+    private String fetchOtp(String senderFilter, int timeoutSeconds) {
+        String method = ConfigReader.get("otp.retrieval.method", "api").toLowerCase();
+        return switch (method) {
+            case "tab" -> new GmailTabOtpReader(testContext.getDriver()).waitForOtp(senderFilter, timeoutSeconds);
+            case "api" -> new GmailOtpReader().waitForOtp(senderFilter, timeoutSeconds);
+            default -> throw new IllegalArgumentException(
+                    "Unsupported otp.retrieval.method in config.properties: '" + method + "' (expected 'api' or 'tab')");
+        };
     }
 
     @Then("I should be logged in successfully")
@@ -106,7 +124,7 @@ public class LoginSteps {
     @When("I attempt to fetch an OTP from a sender that never emails")
     public void i_attempt_to_fetch_an_otp_from_a_sender_that_never_emails() {
         try {
-            new GmailOtpReader().waitForOtp("no-such-sender@example.invalid", 5);
+            fetchOtp("no-such-sender@example.invalid", 5);
             Assertions.fail("Expected OtpTimeoutException to be thrown.");
         } catch (OtpTimeoutException e) {
             otpTimeoutObserved = true;

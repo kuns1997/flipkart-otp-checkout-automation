@@ -106,6 +106,21 @@ public class Hooks {
             options.addArguments("--headless=new");
         }
         options.addArguments("--disable-notifications", "--remote-allow-origins=*");
+
+        // GmailTabOtpReader needs Gmail already signed in in this profile - a fresh,
+        // blank profile has no saved Google session. See README "Gmail tab OTP setup".
+        String userDataDir = ConfigReader.get("chrome.user.data.dir", "");
+        if (!userDataDir.isBlank()) {
+            options.addArguments("--user-data-dir=" + userDataDir);
+            String profileDirectory = ConfigReader.get("chrome.profile.directory", "");
+            if (!profileDirectory.isBlank()) {
+                options.addArguments("--profile-directory=" + profileDirectory);
+            }
+        } else {
+            log.warn("chrome.user.data.dir is not set - Chrome will launch with a fresh, blank profile. " +
+                    "GmailTabOtpReader will fail unless Gmail is already signed in there.");
+        }
+
         WebDriver driver = new ChromeDriver(options);
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigReader.getInt("implicit.wait.seconds")));
         return driver;
