@@ -25,6 +25,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.security.GeneralSecurityException;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -32,7 +33,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads the latest OTP delivered by email via the Gmail API.
+ * Reads the latest OTP delivered by email via the Gmail API. This is the
+ * headless, CI-friendly OTP retrieval mechanism - it needs no browser tab
+ * and no interactive Gmail session, only a one-time OAuth consent. See
+ * {@link GmailTabOtpReader} for the alternative, browser-tab-based
+ * mechanism (drives Gmail's web UI in a second tab of the same browser);
+ * which one LoginSteps uses is chosen by {@code otp.retrieval.method} in
+ * config.properties ("api" or "tab").
  *
  * <p>Authentication is OAuth 2.0 (installed-app flow). The OAuth *client*
  * id/secret come from a Google Cloud "Desktop app" credential downloaded as
@@ -41,7 +48,7 @@ import java.util.regex.Pattern;
  * consent screen once; the resulting refresh token is cached on disk under
  * {@code gmail.oauth.tokens.directory} by Google's own
  * {@link FileDataStoreFactory}, which transparently refreshes the access
- * token on every subsequent run - no manual token handling is needed here,
+ * token on every subsequent call - no manual token handling is needed here,
  * and nothing is ever hardcoded in source.
  *
  * <p>Scope is read-only ({@link GmailScopes#GMAIL_READONLY}): this class
@@ -72,13 +79,19 @@ public class GmailOtpReader {
     public String waitForOtp(String senderFilter, int timeoutSeconds) {
         int pollIntervalSeconds = ConfigReader.getInt("gmail.otp.poll.interval.seconds");
         long deadline = System.currentTimeMillis() + (timeoutSeconds * 1000L);
+        // Backdated well beyond simple clock skew: LoginPage.requestOtp() itself waits
+        // several seconds AFTER the actual email-triggering click (for Flipkart's
+        // two-step Continue/verification-type transition) before returning, so the
+        // real send can predate this call by that much plus normal delivery latency.
+        // Too tight a buffer here rejects a genuinely fresh, correct OTP as "stale".
+        long earliestAcceptableMillis = System.currentTimeMillis() - Duration.ofSeconds(60).toMillis();
         int attempt = 0;
 
         while (System.currentTimeMillis() < deadline) {
             attempt++;
             log.info("Polling Gmail for OTP (attempt {}), sender filter='{}'", attempt, senderFilter);
             try {
-                String otp = fetchLatestOtp(senderFilter);
+                String otp = fetchLatestOtp(senderFilter, earliestAcceptableMillis);
                 if (otp != null) {
                     log.info("OTP found on attempt {}: {} digits", attempt, otp.length());
                     return otp;
@@ -102,9 +115,14 @@ public class GmailOtpReader {
      * Searches for the latest unread email matching {@code senderFilter}, extracts
      * the body, and regex-matches a 4-6 digit OTP.
      *
-     * @return the OTP string, or null if no matching/unread email or no OTP pattern found
+     * @param earliestAcceptableMillis messages older than this (epoch millis) are ignored -
+     *                                  guards against matching a stale unread OTP email left
+     *                                  over from an earlier request in the same inbox, which
+     *                                  Gmail's own "newer_than:" search operator (minute
+     *                                  granularity only) cannot reliably rule out
+     * @return the OTP string, or null if no matching/unread/fresh-enough email or no OTP pattern found
      */
-    public String fetchLatestOtp(String senderFilter) throws IOException {
+    public String fetchLatestOtp(String senderFilter, long earliestAcceptableMillis) throws IOException {
         String query = buildSearchQuery(senderFilter);
         List<Message> messages = gmailService.users().messages()
                 .list("me")
@@ -123,13 +141,29 @@ public class GmailOtpReader {
                 .setFormat("full")
                 .execute();
 
-        String body = extractPlainTextBody(latest);
-        if (body == null || body.isBlank()) {
-            log.debug("Matched email {} had no extractable plain-text body.", latest.getId());
+        if (latest.getInternalDate() != null && latest.getInternalDate() < earliestAcceptableMillis) {
+            log.debug("Newest matching email ({}) predates this request - treating as not-yet-arrived, not a match.",
+                    latest.getId());
             return null;
         }
 
-        String otp = extractOtp(body);
+        // The subject line ("532854 is your verification code for secure access") is tried
+        // first: it is short, consistently formatted, and has no other numbers to collide
+        // with. The body is a fallback only - it can contain unrelated numbers (order refs,
+        // validity durations, support numbers, etc.) that the regex could match instead of
+        // the real code, silently extracting a wrong (but well-formed) 4-6 digit number.
+        String subject = headerValue(latest.getPayload(), "Subject");
+        String otp = subject != null ? extractOtp(subject) : null;
+
+        if (otp == null) {
+            String body = extractPlainTextBody(latest);
+            if (body == null || body.isBlank()) {
+                log.debug("Matched email {} had no extractable subject or plain-text body.", latest.getId());
+                return null;
+            }
+            otp = extractOtp(body);
+        }
+
         if (otp != null) {
             // Mark as read so subsequent polls / scenarios don't re-match the same email.
             markAsRead(latest.getId());
@@ -139,7 +173,12 @@ public class GmailOtpReader {
 
     private String buildSearchQuery(String senderFilter) {
         String subjectFilter = ConfigReader.get("gmail.otp.subject.filter", "");
-        StringBuilder q = new StringBuilder("is:unread from:").append(senderFilter);
+        // "newer_than" guards against matching a stale unread OTP email left over from an
+        // earlier request in the same inbox (a real risk in a suite that requests many OTPs
+        // across a session) - without it, a leftover unread email can be matched instantly,
+        // well before the genuinely fresh one has even arrived.
+        StringBuilder q = new StringBuilder("is:unread from:").append(senderFilter)
+                .append(" newer_than:").append(ConfigReader.get("gmail.otp.freshness.window", "5m"));
         if (!subjectFilter.isBlank()) {
             q.append(" subject:").append(subjectFilter);
         }
@@ -271,7 +310,7 @@ public class GmailOtpReader {
         }
     }
 
-    /** Unused header helper retained for future subject-line based diagnostics without a full body decode. */
+    /** Reads one header value (e.g. "Subject") off a message payload, without decoding its body. */
     private String headerValue(MessagePart payload, String name) {
         if (payload.getHeaders() == null) {
             return null;
