@@ -7,9 +7,28 @@
 
 # ---------------------------------------------------------------------
 # Application under test
+#
+# Login, product search, cart, and checkout/address all run against the
+# real Flipkart site - it has no test/sandbox mode for those. Only the
+# payment step is not real: once checkout/order-summary is verified on
+# Flipkart, the automation deliberately navigates to the local dummy
+# payment gateway (sandbox-app/, payment.sandbox.base.url below) instead
+# of submitting a card to Flipkart's actual payment processor.
 # ---------------------------------------------------------------------
-app.base.url=http://localhost:4000/login
-app.login.identifier=your_flipkart_login_email_or_phone@example.com
+app.base.url=https://www.flipkart.com/login?ret=/
+app.login.identifier=your_flipkart_login_email@example.com
+app.cart.url=https://www.flipkart.com/viewcart
+payment.sandbox.base.url=http://localhost:4000/payment
+
+# A different one is picked at random each run (see the "my cart is empty" /
+# random-product steps) - keeps small, cheap, broadly-stocked items so a
+# single pincode/stock combination going unavailable does not block every run.
+# Specific, well-established product-line names rather than generic category
+# terms - a generic term (e.g. "wired earphones", "LED bulb") can land the first
+# search result on a non-standard listing/ad page with no normal product detail
+# layout, causing captureProductName()/captureProductPrice() to time out. Specific
+# names reliably land on a real product page.
+product.search.terms=iPhone 17,Samsung Galaxy S24,boAt Rockerz,Mivi Duopods,Sony WH headphones,Noise smartwatch
 
 # ---------------------------------------------------------------------
 # Selenium / browser
@@ -19,29 +38,52 @@ browser.headless=false
 implicit.wait.seconds=10
 explicit.wait.seconds=20
 
+# Chrome profile directory for the "tab" OTP mechanism below. Must be
+# manually signed into Gmail ONCE before use (see README "Gmail tab OTP
+# setup") - a fresh/blank profile has no saved Google session, so the
+# Gmail tab would just show a sign-in page. Leave both blank to always
+# use "api" instead (no browser-profile setup needed).
+chrome.user.data.dir=
+chrome.profile.directory=
+
 # ---------------------------------------------------------------------
-# Gmail API - OTP retrieval
-# Credentials come from a Google Cloud OAuth Client (Desktop app type)
-# downloaded as gmail-oauth-credentials.json (gitignored, see README).
-# GmailOtpReader reads the client id/secret out of that JSON file at
-# runtime and performs the OAuth flow; the resulting refresh token is
-# cached under gmail-token-store/ (also gitignored) so subsequent runs
-# do not require re-consenting in a browser.
+# OTP retrieval mechanism - two independent implementations are provided;
+# this key picks which one LoginSteps uses:
 #
-# The sandbox app (sandbox-app/) emails the OTP to this same account
-# (a loopback: it sends to itself via Gmail SMTP), so
-# gmail.otp.sender.filter below matches gmail.account itself. Pointing
-# app.base.url at real Flipkart instead would need this filter changed
-# to Flipkart's actual OTP sender address.
+#   "api" - GmailOtpReader: headless, uses the Gmail API with its own
+#           OAuth consent (separate from any Gmail connector configured
+#           elsewhere, e.g. in a chat client) - no browser tab, no
+#           interactive Gmail session, CI-friendly.
+#
+#   "tab" - GmailTabOtpReader: opens Gmail's web UI in a second tab of
+#           the SAME browser Selenium is already driving, searches for
+#           the OTP email, and reads it from the rendered page - needs
+#           chrome.user.data.dir above already signed into Gmail.
+#
+# gmail.account must be an email with an EXISTING Flipkart account that
+# uses email-based OTP login (Flipkart's login defaults to a mobile
+# number field; use its "Use Email-ID" toggle - see LoginPage - and note
+# Flipkart requires a phone number for brand-new signups, so a fresh
+# email with no account cannot receive an OTP by email at all).
 # ---------------------------------------------------------------------
-gmail.account=kunalshinde12388@gmail.com
+otp.retrieval.method=api
+
+gmail.account=your_flipkart_login_email@example.com
+
+# Only used by "api":
 gmail.oauth.credentials.file=gmail-oauth-credentials.json
 gmail.oauth.tokens.directory=gmail-token-store
-gmail.otp.sender.filter=kunalshinde12388@gmail.com
+
+# Only used by "tab" - adjust the /u/N/ index to match which Google
+# account slot is signed into the chrome.user.data.dir profile above:
+gmail.tab.inbox.url=https://mail.google.com/mail/u/1/#inbox
+
+# Used by both:
+gmail.otp.sender.filter=flipkart.com
 gmail.otp.subject.filter=OTP
 gmail.otp.regex=\\b(\\d{4,6})\\b
 gmail.otp.poll.interval.seconds=2
-gmail.otp.timeout.seconds=60
+gmail.otp.timeout.seconds=120
 
 # ---------------------------------------------------------------------
 # ChatGPT-powered diagnostic chatbot

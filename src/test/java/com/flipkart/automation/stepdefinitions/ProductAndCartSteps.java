@@ -1,6 +1,7 @@
 package com.flipkart.automation.stepdefinitions;
 
 import com.flipkart.automation.chatbot.ChatbotHelper;
+import com.flipkart.automation.config.ConfigReader;
 import com.flipkart.automation.context.TestContext;
 import com.flipkart.automation.exceptions.ProductUnavailableException;
 import com.flipkart.automation.pages.CartPage;
@@ -12,6 +13,10 @@ import io.cucumber.java.en.When;
 import org.junit.jupiter.api.Assertions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class ProductAndCartSteps {
 
@@ -40,6 +45,37 @@ public class ProductAndCartSteps {
             cartPage = new CartPage(testContext.getDriver());
         }
         return cartPage;
+    }
+
+    /**
+     * Clears any stray items already in the cart before the scenario adds its
+     * own - real Flipkart cart state persists on the account across runs (a
+     * prior interrupted run's item does not disappear on its own), and a
+     * leftover item would break the single-product/single-quantity
+     * assertions this project scopes itself to.
+     */
+    @Given("my cart is empty")
+    public void my_cart_is_empty() {
+        cartPage().open(ConfigReader.get("app.cart.url"));
+        cartPage().clearCart();
+        log.info("Cart confirmed empty before adding this scenario's product.");
+    }
+
+    /**
+     * Picks one search term at random from product.search.terms (comma-separated
+     * in config.properties) each run, rather than a single hardcoded product -
+     * avoids repeatedly hammering the same listing and sidesteps a given
+     * product/pincode combination going out of stock mid-testing.
+     */
+    @Given("I search for a randomly selected in-stock product and open the first result")
+    public void i_search_for_a_randomly_selected_in_stock_product_and_open_the_first_result() {
+        List<String> candidates = Arrays.stream(ConfigReader.get("product.search.terms").split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        String searchTerm = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
+        log.info("Randomly selected search term: '{}'", searchTerm);
+        i_search_for_and_open_the_first_product(searchTerm);
     }
 
     @Given("I search for {string} and open the first product")

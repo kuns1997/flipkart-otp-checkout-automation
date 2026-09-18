@@ -11,7 +11,8 @@ Feature: Flipkart end-to-end purchase - OTP login through payment confirmation
 
   @e2e @positive @smoke
   Scenario: Complete a single-item purchase successfully end to end
-    Given I search for "boAt Rockerz 255 Pro+ Bluetooth Headset" and open the first product
+    Given my cart is empty
+    And I search for a randomly selected in-stock product and open the first result
     When I capture the product details and add it to the cart
     And I go to the cart page
     Then the cart should show the product with correct price and quantity
@@ -35,7 +36,8 @@ Feature: Flipkart end-to-end purchase - OTP login through payment confirmation
 
   @e2e @negative
   Scenario: Checkout is blocked when an invalid delivery pincode is entered
-    Given I search for "boAt Rockerz 255 Pro+ Bluetooth Headset" and open the first product
+    Given my cart is empty
+    And I search for a randomly selected in-stock product and open the first result
     When I capture the product details and add it to the cart
     And I go to the cart page
     And I proceed to place the order from the cart
@@ -44,7 +46,8 @@ Feature: Flipkart end-to-end purchase - OTP login through payment confirmation
 
   @e2e @negative
   Scenario: Dummy payment is rejected for an invalid test card and no order is created
-    Given I search for "boAt Rockerz 255 Pro+ Bluetooth Headset" and open the first product
+    Given my cart is empty
+    And I search for a randomly selected in-stock product and open the first result
     When I capture the product details and add it to the cart
     And I go to the cart page
     And I proceed to place the order from the cart
@@ -55,7 +58,8 @@ Feature: Flipkart end-to-end purchase - OTP login through payment confirmation
 
   @e2e @negative
   Scenario: Double-clicking PLACE ORDER does not create duplicate orders
-    Given I search for "boAt Rockerz 255 Pro+ Bluetooth Headset" and open the first product
+    Given my cart is empty
+    And I search for a randomly selected in-stock product and open the first result
     When I capture the product details and add it to the cart
     And I go to the cart page
     And I click place order twice in quick succession
