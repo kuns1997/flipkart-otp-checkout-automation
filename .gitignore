@@ -22,6 +22,9 @@ logs/
 target/cucumber-reports/
 target/surefire-reports/
 
+# Local build-classpath convenience file (mvn dependency:build-classpath)
+cp.txt
+
 # Sandbox app (Node)
 sandbox-app/node_modules/
 sandbox-app/.env
