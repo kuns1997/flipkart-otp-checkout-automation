@@ -1,5 +1,6 @@
 package com.flipkart.automation.pages;
 
+import com.flipkart.automation.config.ConfigReader;
 import com.flipkart.automation.exceptions.CheckoutException;
 import com.flipkart.automation.exceptions.ProductUnavailableException;
 import com.flipkart.automation.utils.ValidationUtils;
@@ -30,11 +31,13 @@ import java.util.Set;
  *       they are plain {@code <div>} elements with exact visible text
  *       ("Add to cart", "Buy now"; note lowercase, not the classic
  *       all-caps Flipkart styling).</li>
- *   <li>Adding to cart works without being logged in, and updates the SAME
- *       "Add to cart" div in place to read "Go to cart" - no navigation.</li>
- *   <li>Clicking "Go to cart" can be intercepted by a transient overlay
- *       (observed: a semi-opaque backdrop div briefly covers the page) -
- *       a JS-executed click is used as a robust fallback.</li>
+ *   <li>Adding to cart works whether logged in or not, but the two sessions behave
+ *       differently afterward: logged OUT, the SAME "Add to cart" div updates in
+ *       place to read "Go to cart" (no navigation needed); logged IN, the cart
+ *       badge count increments but the button stays "Add to cart" - there is no
+ *       in-place link to click. {@link #goToCart()} navigates to app.cart.url
+ *       directly instead of relying on either button state, so it works in both
+ *       sessions without needing to know which one is active.</li>
  * </ul>
  */
 public class ProductPage extends BasePage {
@@ -54,7 +57,6 @@ public class ProductPage extends BasePage {
     // casing elsewhere ("Place Order" vs "Place order") - exact-case text() would be a
     // latent flakiness risk here too.
     private final By addToCartButton = By.xpath(caseInsensitiveDivText("add to cart"));
-    private final By goToCartAfterAdd = By.xpath(caseInsensitiveDivText("go to cart"));
     private final By buyNowButton = By.xpath(caseInsensitiveDivText("buy now"));
 
     private static String caseInsensitiveDivText(String lowerCaseText) {
@@ -164,10 +166,15 @@ public class ProductPage extends BasePage {
         log.info("Clicked Add to cart.");
     }
 
+    /**
+     * Navigates to app.cart.url directly, rather than clicking an in-place "Go to
+     * cart" link - that link only appears in a logged-OUT session; logged in, the
+     * cart badge count increments but the button stays "Add to cart" with no
+     * follow-up link to click at all. Direct navigation works either way.
+     */
     public void goToCart() {
-        // JS click: a transient overlay can intercept a native click right after Add to cart.
-        WebElement goToCart = clickable(goToCartAfterAdd);
-        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", goToCart);
+        driver.get(ConfigReader.get("app.cart.url"));
+        log.info("Navigated directly to the cart page.");
     }
 
     /**
