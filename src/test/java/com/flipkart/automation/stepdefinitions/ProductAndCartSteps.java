@@ -14,9 +14,10 @@ import org.junit.jupiter.api.Assertions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 public class ProductAndCartSteps {
 
@@ -62,20 +63,40 @@ public class ProductAndCartSteps {
     }
 
     /**
-     * Picks one search term at random from product.search.terms (comma-separated
-     * in config.properties) each run, rather than a single hardcoded product -
-     * avoids repeatedly hammering the same listing and sidesteps a given
-     * product/pincode combination going out of stock mid-testing.
+     * Shuffles product.search.terms (comma-separated in config.properties) and tries
+     * each in turn until one is actually in stock, instead of picking one at random
+     * and simply failing if that one happens to be out of stock - real Flipkart
+     * inventory changes between runs (confirmed live: the same term went from in
+     * stock to out of stock within the same testing session), so a single random
+     * pick with no fallback is itself a flakiness risk.
      */
     @Given("I search for a randomly selected in-stock product and open the first result")
     public void i_search_for_a_randomly_selected_in_stock_product_and_open_the_first_result() {
-        List<String> candidates = Arrays.stream(ConfigReader.get("product.search.terms").split(","))
+        List<String> candidates = new ArrayList<>(Arrays.stream(ConfigReader.get("product.search.terms").split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
-                .toList();
-        String searchTerm = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
-        log.info("Randomly selected search term: '{}'", searchTerm);
-        i_search_for_and_open_the_first_product(searchTerm);
+                .toList());
+        Collections.shuffle(candidates);
+
+        ProductUnavailableException lastFailure = null;
+        for (String searchTerm : candidates) {
+            log.info("Trying search term: '{}'", searchTerm);
+            try {
+                productPage().searchAndOpenProduct(searchTerm);
+                log.info("'{}' is in stock - proceeding with this product.", searchTerm);
+                return;
+            } catch (ProductUnavailableException e) {
+                log.warn("'{}' is out of stock, trying the next candidate: {}", searchTerm, e.getMessage());
+                lastFailure = e;
+            }
+        }
+
+        String message = "All " + candidates.size() + " candidates in product.search.terms are currently out of " +
+                "stock: " + String.join(", ", candidates);
+        log.error(message);
+        log.error("Chatbot diagnosis:\n{}", chatbotHelper.diagnose(
+                "Product selection", "I search for a randomly selected in-stock product and open the first result", lastFailure));
+        throw new ProductUnavailableException(message);
     }
 
     @Given("I search for {string} and open the first product")
