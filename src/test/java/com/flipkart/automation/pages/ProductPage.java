@@ -188,4 +188,32 @@ public class ProductPage extends BasePage {
         ((JavascriptExecutor) driver).executeScript("arguments[0].click();", button);
         log.info("Clicked Buy now.");
     }
+
+    /**
+     * Tries Buy now first; if it fails for any reason other than the product genuinely being
+     * out of stock (a locator drift, a layout Flipkart is A/B-testing, an intermittent click
+     * timeout), falls back to Add to cart for the SAME product rather than failing the whole
+     * attempt outright - confirmed live during a demo run where Buy now intermittently timed
+     * out waiting for its button to become clickable on a product that Add to cart, moments
+     * later on the same page, handled cleanly. A genuine {@link ProductUnavailableException}
+     * is not swallowed here: Add to cart would fail identically, so it is left to propagate to
+     * the caller, which already has its own out-of-stock retry (searching another product).
+     *
+     * @return true if the purchase went through Buy now (flow goes straight to checkout, no
+     *         cart page involved); false if it fell back to Add to cart (flow still needs to
+     *         visit the cart page).
+     */
+    public boolean buyNowOrAddToCart() {
+        try {
+            buyNow();
+            return true;
+        } catch (ProductUnavailableException e) {
+            throw e;
+        } catch (RuntimeException buyNowFailure) {
+            log.warn("Buy now failed ({}: {}), falling back to Add to cart for the same product.",
+                    buyNowFailure.getClass().getSimpleName(), buyNowFailure.getMessage());
+            addToCart();
+            return false;
+        }
+    }
 }

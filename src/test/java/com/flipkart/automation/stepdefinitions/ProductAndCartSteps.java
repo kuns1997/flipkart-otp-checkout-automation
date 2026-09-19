@@ -135,6 +135,42 @@ public class ProductAndCartSteps {
         productPage().goToCart();
     }
 
+    /**
+     * Buy now skips the cart and goes straight to checkout for this one item; if it fails
+     * (locator drift, an A/B-tested layout, an intermittent click timeout) this falls back to
+     * Add to cart for the SAME product instead of failing the scenario outright. A genuine
+     * out-of-stock exception is not swallowed here - it propagates so the existing
+     * product-level retry (searching another candidate) can take over.
+     */
+    @When("I buy the product via Buy Now, falling back to Add to cart if needed")
+    public void i_buy_the_product_via_buy_now_falling_back_to_add_to_cart_if_needed() {
+        testContext.setProductName(productPage().captureProductName());
+        testContext.setProductPrice(productPage().captureProductPrice());
+        testContext.setProductId(productPage().captureProductIdFromUrl());
+        testContext.setProductQuantity(1);
+
+        try {
+            boolean purchasedViaBuyNow = productPage().buyNowOrAddToCart();
+            testContext.setPurchasedViaBuyNow(purchasedViaBuyNow);
+            log.info("Purchased via {}", purchasedViaBuyNow ? "Buy Now (skips cart)" : "Add to cart");
+        } catch (ProductUnavailableException e) {
+            log.error("Product unavailable via both Buy Now and Add to cart: {}", e.getMessage());
+            log.error("Chatbot diagnosis:\n{}", chatbotHelper.diagnose(
+                    "Buy Now / Add to cart", "I buy the product via Buy Now, falling back to Add to cart if needed", e));
+            throw e;
+        }
+    }
+
+    /** No-op when Buy Now already carried the flow straight to checkout, since there is no cart to visit. */
+    @And("I go to the cart page if the purchase did not already go through Buy Now")
+    public void i_go_to_the_cart_page_if_the_purchase_did_not_already_go_through_buy_now() {
+        if (testContext.isPurchasedViaBuyNow()) {
+            log.info("Skipping cart page navigation - Buy Now already took the flow straight to checkout.");
+            return;
+        }
+        productPage().goToCart();
+    }
+
     @Then("the cart should show the product with correct price and quantity")
     public void the_cart_should_show_the_product_with_correct_price_and_quantity() {
         cartPage().verifyProductDetails(

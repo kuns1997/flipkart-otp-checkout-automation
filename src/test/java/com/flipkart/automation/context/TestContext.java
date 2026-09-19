@@ -24,6 +24,7 @@ public class TestContext {
     private int productQuantity = 1;
     private double cartTotalBeforeDiscount;
     private double appliedDiscount;
+    private boolean purchasedViaBuyNow;
 
     // Checkout
     private String selectedDeliveryAddress;
@@ -97,6 +98,14 @@ public class TestContext {
 
     public void setAppliedDiscount(double appliedDiscount) {
         this.appliedDiscount = appliedDiscount;
+    }
+
+    public boolean isPurchasedViaBuyNow() {
+        return purchasedViaBuyNow;
+    }
+
+    public void setPurchasedViaBuyNow(boolean purchasedViaBuyNow) {
+        this.purchasedViaBuyNow = purchasedViaBuyNow;
     }
 
     public String getSelectedDeliveryAddress() {
