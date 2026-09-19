@@ -19,6 +19,9 @@ app.base.url=https://www.flipkart.com/login?ret=/
 app.login.identifier=your_flipkart_login_email@example.com
 app.cart.url=https://www.flipkart.com/viewcart
 payment.sandbox.base.url=http://localhost:4000/payment
+# Used by PaymentApiClient for the API-level (non-Selenium) integration tests -
+# same sandbox app, hit directly over HTTP instead of through the browser.
+payment.sandbox.host=http://localhost:4000
 
 # A different one is picked at random each run (see the "my cart is empty" /
 # random-product steps) - keeps small, cheap, broadly-stocked items so a

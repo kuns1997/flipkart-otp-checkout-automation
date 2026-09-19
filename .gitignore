@@ -25,6 +25,9 @@ target/surefire-reports/
 # Local build-classpath convenience file (mvn dependency:build-classpath)
 cp.txt
 
+# Allure commandline binary auto-downloaded by the allure-maven plugin
+.allure/
+
 # Sandbox app (Node)
 sandbox-app/node_modules/
 sandbox-app/.env

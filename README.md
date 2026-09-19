@@ -231,9 +231,40 @@ Positive and negative scenarios for every stage live in
   out-of-stock product halts cleanly; invalid delivery pincode is rejected;
   invalid dummy card is rejected with no order created; double-clicking
   PLACE ORDER does not create a duplicate order.
+- **payment_api.feature** (`@api`, no browser): exercises the payment
+  sandbox's own HTTP endpoints (`sandbox-app/server.js`) directly via
+  `PaymentApiClient` - a valid test card creates a confirmed order across
+  several amount/product combinations (Scenario Outline); an invalid or
+  missing card number is rejected with no order created; resubmitting after
+  a successful payment returns the SAME order instead of creating a
+  duplicate (the server-side idempotency guard, verified over HTTP rather
+  than by clicking a button twice); two independent sessions never share or
+  overwrite each other's order; `/confirmation` correctly 404s with no
+  prior payment; `/` redirects to `/payment`. Needs the sandbox app running
+  (`npm start` in `sandbox-app/`) but not Chrome or a Flipkart session, so
+  it runs in a few seconds and fails fast with a clear message if the
+  sandbox isn't up.
 
 Run everything: `mvn test`. Run just one tag: add
-`-Dcucumber.filter.tags="@positive"` (or `@negative`, `@login`, `@e2e`).
+`-Dcucumber.filter.tags="@positive"` (or `@negative`, `@login`, `@e2e`,
+`@api`).
 
 Payment uses a local dummy/test payment gateway only - no real payment
 processor is contacted anywhere in this suite.
+
+## Allure report (pass/fail dashboard)
+
+Every scenario (UI and API) is also captured by the Allure Cucumber
+adapter, registered as a Cucumber plugin in `TestRunner` - no per-step code
+needed. After a run:
+
+```
+mvn test                 # writes results to target/allure-results
+mvn allure:report         # builds a static site to target/site/allure-maven-plugin
+```
+
+Open `target/site/allure-maven-plugin/index.html` for the dashboard
+(pass/fail/broken/skipped counts, per-scenario detail, timings), or run
+`mvn allure:serve` to build and open it in one step (requires a local
+Allure commandline install to launch the browser - `allure:report` alone
+does not).
