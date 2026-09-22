@@ -1,0 +1,855 @@
+<title>Flipkart Automation Anatomy</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #faf9f6;
+    --surface: #ffffff;
+    --surface-2: #f1efea;
+    --surface-3: #e9e6dd;
+    --ink: #1b1d22;
+    --ink-dim: #5b5e68;
+    --ink-faint: #8b8e97;
+    --border: #e4e1d9;
+    --accent: #4f46e5;
+    --accent-soft: #eeecfd;
+    --accent-ink: #ffffff;
+    --ok: #1a7f5a;
+    --ok-soft: #e4f4ec;
+    --warn: #a1520a;
+    --warn-soft: #fbedde;
+    --shadow: 0 1px 2px rgba(27,29,34,0.04), 0 8px 24px rgba(27,29,34,0.06);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14161c;
+      --surface: #1b1e26;
+      --surface-2: #232733;
+      --surface-3: #2b303e;
+      --ink: #e9e8e3;
+      --ink-dim: #a3a6b0;
+      --ink-faint: #6d7180;
+      --border: #2e323f;
+      --accent: #9a95f7;
+      --accent-soft: #29264a;
+      --accent-ink: #14161c;
+      --ok: #55d99a;
+      --ok-soft: #16332a;
+      --warn: #e6a866;
+      --warn-soft: #3a2a16;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161c;
+    --surface: #1b1e26;
+    --surface-2: #232733;
+    --surface-3: #2b303e;
+    --ink: #e9e8e3;
+    --ink-dim: #a3a6b0;
+    --ink-faint: #6d7180;
+    --border: #2e323f;
+    --accent: #9a95f7;
+    --accent-soft: #29264a;
+    --accent-ink: #14161c;
+    --ok: #55d99a;
+    --ok-soft: #16332a;
+    --warn: #e6a866;
+    --warn-soft: #3a2a16;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Public Sans', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    padding-inline: 20px;
+  }
+  h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; text-wrap: balance; color: var(--ink); }
+  code, .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-block: 40px 80px;
+    display: grid;
+    grid-template-columns: 240px minmax(0,1fr);
+    gap: 48px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; }
+  }
+
+  /* ---- Header ---- */
+  .masthead { grid-column: 1 / -1; margin-bottom: 8px; }
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 10px;
+  }
+  .masthead h1 {
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: 600;
+    margin: 0 0 10px;
+    letter-spacing: -0.01em;
+  }
+  .masthead p.lede {
+    max-width: 640px;
+    color: var(--ink-dim);
+    font-size: 16px;
+    margin: 0;
+  }
+  .repo-path {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 6px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-dim);
+  }
+
+  /* ---- Sidebar nav ---- */
+  nav.toc {
+    position: sticky;
+    top: 24px;
+    font-size: 13.5px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+  }
+  nav.toc .group { margin-bottom: 4px; }
+  nav.toc .group-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding: 10px 10px 4px;
+  }
+  nav.toc a {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    color: var(--ink-dim);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  nav.toc a .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--border);
+    flex: none;
+  }
+  nav.toc a:hover { background: var(--surface-2); text-decoration: none; color: var(--ink); }
+  nav.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  nav.toc a.active .dot { background: var(--accent); }
+
+  /* ---- Main content ---- */
+  main { min-width: 0; }
+  section.pkg { margin-bottom: 56px; scroll-margin-top: 20px; }
+  section.pkg > .pkg-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  section.pkg > .pkg-head h2 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0;
+  }
+  .pkg-path {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-faint);
+  }
+  section.pkg > .pkg-note {
+    color: var(--ink-dim);
+    font-size: 14.5px;
+    max-width: 680px;
+    margin: 6px 0 22px;
+  }
+
+  /* ---- Class card ---- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    overflow: hidden;
+    scroll-margin-top: 20px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .card-head .cname {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 15.5px;
+    color: var(--ink);
+  }
+  .tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--ink-dim);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  .tag.base { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+  .card-body { padding: 18px 20px 20px; }
+  .purpose { margin: 0 0 14px; color: var(--ink); font-size: 14.5px; }
+  .purpose b { font-weight: 600; }
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 640px) { .split { grid-template-columns: 1fr; } }
+
+  .subhead {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 8px;
+  }
+  ul.plain { margin: 0; padding: 0; list-style: none; }
+  ul.plain li {
+    padding: 5px 0;
+    font-size: 13.5px;
+    color: var(--ink-dim);
+    border-bottom: 1px dashed var(--border);
+  }
+  ul.plain li:last-child { border-bottom: none; }
+  ul.plain li .m {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--ink);
+    font-size: 13px;
+  }
+
+  /* method list with explanation */
+  .methods { margin: 0; padding: 0; list-style: none; }
+  .methods li {
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--border);
+    display: grid;
+    grid-template-columns: minmax(150px, auto) 1fr;
+    gap: 10px;
+    align-items: baseline;
+    font-size: 13.5px;
+  }
+  .methods li:last-child { border-bottom: none; }
+  .methods li .m {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .methods li .d { color: var(--ink-dim); }
+  @media (max-width: 640px) {
+    .methods li { grid-template-columns: 1fr; gap: 2px; }
+  }
+
+  /* gherkin mapping for step-def classes */
+  .gherkin {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 14px;
+  }
+  .gherkin .subhead { margin-bottom: 6px; }
+  .gherkin ul { margin: 0; padding: 0; list-style: none; }
+  .gherkin li {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-dim);
+    padding: 3px 0;
+  }
+  .gherkin li .kw { color: var(--accent); font-weight: 700; }
+
+  /* extends line */
+  .extends {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-faint);
+  }
+  .extends b { color: var(--ink-dim); font-weight: 600; }
+
+  /* architecture diagram */
+  .diagram {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    margin: 20px 0 32px;
+    box-shadow: var(--shadow);
+  }
+  @media (max-width: 640px) { .diagram { grid-template-columns: 1fr; } }
+  .diagram .col { display: flex; flex-direction: column; gap: 8px; }
+  .diagram .col-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 2px;
+  }
+  .diagram .box {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink);
+  }
+  .diagram .box.accent { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .diagram .arrow {
+    font-size: 22px;
+    color: var(--ink-faint);
+    text-align: center;
+  }
+  .diagram .arrow .cap {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* interview Q&A */
+  .qa { display: flex; flex-direction: column; gap: 14px; margin-bottom: 32px; }
+  .qa-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 16px 20px;
+  }
+  .qa-item .q {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    font-weight: 600;
+    font-size: 14.5px;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .qa-item .q .qmark {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    font-weight: 700;
+    flex: none;
+  }
+  .qa-item .a {
+    color: var(--ink-dim);
+    font-size: 14px;
+    margin: 0;
+    padding-left: 22px;
+  }
+  .qa-item .a code { color: var(--ink); }
+
+  footer {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    margin-top: 8px;
+    color: var(--ink-faint);
+    font-size: 12.5px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+</style>
+
+<div class="shell">
+  <div class="masthead">
+    <div class="eyebrow">Reference &middot; how it's put together</div>
+    <h1>Flipkart Automation Anatomy</h1>
+    <p class="lede">One page per class in the Selenium + Cucumber suite: what the base class carries so every page doesn't repeat itself, what each page object owns, and what the step-definition ("test") classes wire together.</p>
+    <div class="repo-path">src/test/java/com/flipkart/automation/**</div>
+  </div>
+
+  <nav class="toc" aria-label="Package navigation">
+    <div class="group">
+      <div class="group-label">Overview</div>
+      <a href="#architecture"><span class="dot"></span>Architecture</a>
+      <a href="#interview"><span class="dot"></span>Interview Q&amp;A</a>
+    </div>
+    <div class="group">
+      <div class="group-label">pages</div>
+      <a href="#basepage"><span class="dot"></span>BasePage</a>
+      <a href="#loginpage"><span class="dot"></span>LoginPage</a>
+      <a href="#productpage"><span class="dot"></span>ProductPage</a>
+      <a href="#cartpage"><span class="dot"></span>CartPage</a>
+      <a href="#checkoutpage"><span class="dot"></span>CheckoutPage</a>
+      <a href="#paymentpage"><span class="dot"></span>PaymentPage</a>
+      <a href="#orderconfirmationpage"><span class="dot"></span>OrderConfirmationPage</a>
+    </div>
+    <div class="group">
+      <div class="group-label">stepdefinitions</div>
+      <a href="#loginsteps"><span class="dot"></span>LoginSteps</a>
+      <a href="#productandcartsteps"><span class="dot"></span>ProductAndCartSteps</a>
+      <a href="#checkoutsteps"><span class="dot"></span>CheckoutSteps</a>
+      <a href="#paymentsteps"><span class="dot"></span>PaymentSteps</a>
+    </div>
+    <div class="group">
+      <div class="group-label">gmail</div>
+      <a href="#gmailotpreader"><span class="dot"></span>GmailOtpReader</a>
+      <a href="#gmailtabotpreader"><span class="dot"></span>GmailTabOtpReader</a>
+    </div>
+    <div class="group">
+      <div class="group-label">support</div>
+      <a href="#hooks"><span class="dot"></span>Hooks</a>
+      <a href="#testcontext"><span class="dot"></span>TestContext</a>
+      <a href="#configreader"><span class="dot"></span>ConfigReader</a>
+      <a href="#chatbothelper"><span class="dot"></span>ChatbotHelper</a>
+      <a href="#utils"><span class="dot"></span>utils (3)</a>
+      <a href="#exceptions"><span class="dot"></span>exceptions (5)</a>
+      <a href="#testrunner"><span class="dot"></span>TestRunner</a>
+    </div>
+  </nav>
+
+  <main>
+
+    <section class="pkg" id="architecture">
+      <div class="pkg-head"><h2>How a scenario flows</h2></div>
+      <p class="pkg-note">A Cucumber step calls a step-definition method, which calls a page-object method, which drives the browser through <b>BasePage</b>'s shared wait/click/type helpers. State that later steps need &mdash; captured price, order ID &mdash; travels through <b>TestContext</b>, one instance per scenario.</p>
+      <div class="diagram">
+        <div class="col">
+          <div class="col-title">.feature file</div>
+          <div class="box">Given I am on the Flipkart login page</div>
+          <div class="box">When I request an OTP&hellip;</div>
+        </div>
+        <div class="arrow">&rarr;<span class="cap">step def</span></div>
+        <div class="col">
+          <div class="col-title">stepdefinitions/</div>
+          <div class="box accent">LoginSteps</div>
+          <div class="box">calls loginPage().requestOtp()</div>
+        </div>
+      </div>
+      <div class="diagram">
+        <div class="col">
+          <div class="col-title">pages/</div>
+          <div class="box accent">LoginPage extends BasePage</div>
+          <div class="box">click(), type(), textOf()&hellip;</div>
+        </div>
+        <div class="arrow">&rarr;<span class="cap">drives</span></div>
+        <div class="col">
+          <div class="col-title">Selenium</div>
+          <div class="box">real Chrome &middot; real flipkart.com</div>
+          <div class="box">real Gmail API for the OTP</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pkg" id="interview">
+      <div class="pkg-head"><h2>If an interviewer asks&hellip;</h2></div>
+      <p class="pkg-note">The questions this framework actually invites, answered the way its author would.</p>
+      <div class="qa">
+        <div class="qa-item">
+          <div class="q"><span class="qmark">Q.</span>Why does a page object extend BasePage instead of just using Selenium directly?</div>
+          <p class="a">Every page needs the same four things &mdash; wait, click, type, read text &mdash; and every one of them needs an explicit wait, not a hope. Putting that in <code>BasePage</code> once means a page object's own code is pure business logic: locators and the order of actions, nothing else. If I ever swap the wait strategy, I change one file.</p>
+        </div>
+        <div class="qa-item">
+          <div class="q"><span class="qmark">Q.</span>How did you automate an OTP login without a human typing a code?</div>
+          <p class="a">The suite requests the OTP, then reads it back out of the real inbox via the Gmail API &mdash; OAuth once, cached after that, fully headless. No screenshot-scraping, no mock inbox. I also built a second option, <code>GmailTabOtpReader</code>, that drives Gmail's own web UI in a second browser tab, for cases where API access isn't available but a signed-in browser profile is.</p>
+        </div>
+        <div class="qa-item">
+          <div class="q"><span class="qmark">Q.</span>Tell me about a real bug you found and fixed.</div>
+          <p class="a">My OTP extraction used a regex against the email body and once grabbed the wrong number &mdash; the body had other digit sequences in it. I moved extraction to the subject line, which Flipkart always formats as exactly one number, no ambiguity. Separately, a staleness guard I'd added to reject old leftover emails was tuned too tight and started rejecting genuinely fresh, correct codes &mdash; found by running it live, not by reading the code.</p>
+        </div>
+        <div class="qa-item">
+          <div class="q"><span class="qmark">Q.</span>How do you keep locators from being flaky?</div>
+          <p class="a">Three things: explicit <code>WebDriverWait</code> conditions instead of fixed sleeps, so a slow network doesn't fail a test that would've passed a second later; case-insensitive text matching, because I found live that Flipkart A/B-tests button label casing (<code>Place Order</code> vs <code>Place order</code>); and a fallback path in product search that tries the next result if the first one lands on a non-standard page instead of assuming it always won't.</p>
+        </div>
+        <div class="qa-item">
+          <div class="q"><span class="qmark">Q.</span>Why is there a local sandbox app at all?</div>
+          <p class="a">Real Flipkart has no test payment gateway &mdash; there's no way to reach "Payment Done" without an actual charge. So real Flipkart runs login through checkout, and only at the payment step the suite deliberately hands off to a small local dummy gateway with a fixed test card number, giving the suite a deterministic pass condition that doesn't exist on the live site.</p>
+        </div>
+        <div class="qa-item">
+          <div class="q"><span class="qmark">Q.</span>What's the biggest thing you'd still fix?</div>
+          <p class="a"><code>CheckoutPage</code>. It was written against an earlier design and I only partly re-verified it against real Flipkart's actual checkout screen before hitting the account's own 24-hour login rate limit mid-investigation. It's flagged as a known gap in the README rather than left looking finished.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PAGES ================= -->
+
+    <section class="pkg" id="pages">
+      <div class="pkg-head"><h2>pages</h2><span class="pkg-path">com.flipkart.automation.pages</span></div>
+      <p class="pkg-note">One class per screen (Page Object Model). Every one of them extends <b>BasePage</b> instead of calling Selenium directly &mdash; so a locator changing on one screen never touches the other six.</p>
+
+      <article class="card" id="basepage">
+        <div class="card-head">
+          <span class="cname">BasePage</span>
+          <span class="tag base">abstract base class</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">The one class every page extends. It owns <b>nothing screen-specific</b> &mdash; no locators, no business logic &mdash; only the wait-and-act primitives every page needs, so those five behaviours are written once instead of seven times.</p>
+          <div class="subhead">Contains</div>
+          <ul class="methods">
+            <li><span class="m">visible(locator)</span><span class="d">explicit wait until an element is visible, returns it</span></li>
+            <li><span class="m">clickable(locator)</span><span class="d">explicit wait until an element is clickable, returns it</span></li>
+            <li><span class="m">click(locator)</span><span class="d">wait-then-click, in one call</span></li>
+            <li><span class="m">type(locator, text)</span><span class="d">wait, clear the field, then send the keys</span></li>
+            <li><span class="m">textOf(locator)</span><span class="d">wait for visible, return trimmed text</span></li>
+            <li><span class="m">isDisplayed(locator)</span><span class="d">a non-waiting existence check &mdash; false, not a timeout, if absent</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card" id="loginpage">
+        <div class="card-head">
+          <span class="cname">LoginPage</span>
+          <span class="extends">extends <b>BasePage</b></span>
+          <span class="tag ok">live-verified</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">Real Flipkart's login screen: switch to email mode, request the OTP, enter it back, confirm the session actually changed.</p>
+          <div class="split">
+            <div>
+              <div class="subhead">Contains</div>
+              <ul class="plain">
+                <li>Locators for the "Use Email-ID" toggle, email/OTP inputs, Continue/Verify buttons</li>
+                <li>Detection for either OTP layout Flipkart renders (one field, or six digit boxes)</li>
+                <li>The post-login signal: the header's "Login" link disappearing</li>
+              </ul>
+            </div>
+            <div>
+              <div class="subhead">Key methods</div>
+              <ul class="methods">
+                <li><span class="m">requestOtp(id)</span><span class="d">toggle&rarr;type&rarr;Continue&times;2</span></li>
+                <li><span class="m">enterOtp(otp)</span><span class="d">fills whichever layout, clicks Verify</span></li>
+                <li><span class="m">isLoggedIn()</span><span class="d">true once "Login" link is gone</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="productpage">
+        <div class="card-head">
+          <span class="cname">ProductPage</span>
+          <span class="extends">extends <b>BasePage</b></span>
+          <span class="tag ok">live-verified</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">Search results and the product detail screen: find a real product, read its name/price, and either add it to cart or buy it directly.</p>
+          <div class="split">
+            <div>
+              <div class="subhead">Contains</div>
+              <ul class="plain">
+                <li>Search box + result-link locators, out-of-stock text matcher</li>
+                <li>Retry logic: tries the next search result if the first isn't a real product page</li>
+              </ul>
+            </div>
+            <div>
+              <div class="subhead">Key methods</div>
+              <ul class="methods">
+                <li><span class="m">searchAndOpenProduct()</span><span class="d">search, open a real product page</span></li>
+                <li><span class="m">captureProductName/Price()</span><span class="d">for later assertions</span></li>
+                <li><span class="m">addToCart() / buyNow()</span><span class="d">two routes into checkout</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="cartpage">
+        <div class="card-head">
+          <span class="cname">CartPage</span>
+          <span class="extends">extends <b>BasePage</b></span>
+          <span class="tag ok">live-verified</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">The real /viewcart screen: confirm what's in the cart matches what was added, and start checkout.</p>
+          <div class="split">
+            <div>
+              <div class="subhead">Contains</div>
+              <ul class="plain">
+                <li>Price/quantity/total locators; a "Remove" locator used to reset state</li>
+                <li>An XPath-literal builder so a product name containing a quote can't break a locator</li>
+              </ul>
+            </div>
+            <div>
+              <div class="subhead">Key methods</div>
+              <ul class="methods">
+                <li><span class="m">verifyProductDetails()</span><span class="d">name/price/qty match what was captured</span></li>
+                <li><span class="m">clearCart()</span><span class="d">removes stray items before a run starts</span></li>
+                <li><span class="m">placeOrder()</span><span class="d">clicks through to checkout</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="checkoutpage">
+        <div class="card-head">
+          <span class="cname">CheckoutPage</span>
+          <span class="extends">extends <b>BasePage</b></span>
+          <span class="tag warn">needs re-verification</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">Delivery address and order-summary screen. Written against an earlier design; real Flipkart's actual checkout DOM was only glimpsed before hitting a 24-hour account rate limit mid-investigation &mdash; flagged honestly rather than left silently broken.</p>
+          <div class="subhead">Key methods</div>
+          <ul class="methods">
+            <li><span class="m">selectOrAddDeliveryAddress()</span><span class="d">fills or confirms the address</span></li>
+            <li><span class="m">verifyOrderSummaryBeforePayment()</span><span class="d">checks the discount math</span></li>
+            <li><span class="m">proceedToPayment()</span><span class="d">hands off to the payment step</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card" id="paymentpage">
+        <div class="card-head">
+          <span class="cname">PaymentPage</span>
+          <span class="extends">extends <b>BasePage</b></span>
+          <span class="tag ok">sandbox &middot; stable</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">The local dummy payment gateway &mdash; the one deliberately fake part of the flow, since real Flipkart has no test payment mode.</p>
+          <div class="subhead">Key methods</div>
+          <ul class="methods">
+            <li><span class="m">enterDummyCardDetails()</span><span class="d">fills the test-card form</span></li>
+            <li><span class="m">submitPaymentIdempotently()</span><span class="d">retries via RetryUtils without double-submitting if a slow first attempt actually succeeded</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card" id="orderconfirmationpage">
+        <div class="card-head">
+          <span class="cname">OrderConfirmationPage</span>
+          <span class="extends">extends <b>BasePage</b></span>
+          <span class="tag ok">sandbox &middot; stable</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">The "Payment Done" screen: order ID, status, amount, timestamp &mdash; everything the final assertions need to read back.</p>
+          <div class="subhead">Key methods</div>
+          <ul class="methods">
+            <li><span class="m">isConfirmationDisplayed()</span><span class="d">the pass/fail gate for the whole suite</span></li>
+            <li><span class="m">captureOrderId/Status/Amount()</span><span class="d">read back for assertions</span></li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= STEP DEFINITIONS ================= -->
+
+    <section class="pkg" id="stepdefinitions">
+      <div class="pkg-head"><h2>stepdefinitions</h2><span class="pkg-path">com.flipkart.automation.stepdefinitions</span></div>
+      <p class="pkg-note">These are the "test classes" &mdash; each <code>@Given</code>/<code>@When</code>/<code>@Then</code> method is glue: it reads the Gherkin sentence, calls one or two page-object methods, and stores or checks a value. No Selenium calls live here directly.</p>
+
+      <article class="card" id="loginsteps">
+        <div class="card-head"><span class="cname">LoginSteps</span></div>
+        <div class="card-body">
+          <p class="purpose">Owns the OTP mechanism choice: <span class="mono">fetchOtp()</span> reads <code>otp.retrieval.method</code> and dispatches to <b>GmailOtpReader</b> or <b>GmailTabOtpReader</b> &mdash; every other class is unaware which one is running.</p>
+          <div class="gherkin">
+            <div class="subhead">Maps to</div>
+            <ul>
+              <li><span class="kw">Given</span> I am on the Flipkart login page</li>
+              <li><span class="kw">When</span> I request an OTP on the login page</li>
+              <li><span class="kw">And</span> I fetch and enter the OTP from Gmail</li>
+              <li><span class="kw">Then</span> I should be logged in successfully</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="productandcartsteps">
+        <div class="card-head"><span class="cname">ProductAndCartSteps</span></div>
+        <div class="card-body">
+          <p class="purpose">Captures product name/price/ID into <b>TestContext</b> right after opening the product, before it can change &mdash; then checks the cart still shows the same values.</p>
+          <div class="gherkin">
+            <div class="subhead">Maps to</div>
+            <ul>
+              <li><span class="kw">Given</span> my cart is empty</li>
+              <li><span class="kw">And</span> I search for a randomly selected in-stock product&hellip;</li>
+              <li><span class="kw">When</span> I capture the product details and add it to the cart</li>
+              <li><span class="kw">Then</span> the cart should show the product with correct price and quantity</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="checkoutsteps">
+        <div class="card-head"><span class="cname">CheckoutSteps</span></div>
+        <div class="card-body">
+          <p class="purpose">Cross-checks the total captured on the cart page against the order-summary total <b>before</b> payment &mdash; the checkpoint that would catch a silent discount-math error.</p>
+          <div class="gherkin">
+            <div class="subhead">Maps to</div>
+            <ul>
+              <li><span class="kw">When</span> I select a delivery address</li>
+              <li><span class="kw">Then</span> the order summary should show the correct total before payment</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" id="paymentsteps">
+        <div class="card-head"><span class="cname">PaymentSteps</span></div>
+        <div class="card-body">
+          <p class="purpose">The last checkpoint: confirms the amount on the success screen matches the order summary, and that a rejected card creates <b>no</b> order at all.</p>
+          <div class="gherkin">
+            <div class="subhead">Maps to</div>
+            <ul>
+              <li><span class="kw">When</span> I enter dummy payment details and submit payment</li>
+              <li><span class="kw">Then</span> the order confirmation should display order ID, status, and amount</li>
+              <li><span class="kw">And</span> the confirmed amount should match the order summary total</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= GMAIL ================= -->
+
+    <section class="pkg" id="gmail">
+      <div class="pkg-head"><h2>gmail</h2><span class="pkg-path">com.flipkart.automation.gmail</span></div>
+      <p class="pkg-note">Two independent ways to read the OTP &mdash; picked by one config key, <code>otp.retrieval.method</code>. Neither scrapes a screenshot; both read the real inbox.</p>
+
+      <article class="card" id="gmailotpreader">
+        <div class="card-head">
+          <span class="cname">GmailOtpReader</span>
+          <span class="tag ok">default &middot; headless</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">Talks to the Gmail REST API directly via OAuth &mdash; no browser tab needed. Polls every few seconds, reads the code from the <b>subject line</b> (not the body &mdash; a body regex once matched an unrelated number in the email), and ignores any match older than the current request to avoid grabbing a stale leftover code.</p>
+          <div class="subhead">Key methods</div>
+          <ul class="methods">
+            <li><span class="m">waitForOtp(sender, timeout)</span><span class="d">polling loop, throws OtpTimeoutException</span></li>
+            <li><span class="m">fetchLatestOtp(sender, since)</span><span class="d">one search-and-extract attempt</span></li>
+            <li><span class="m">authorize()</span><span class="d">one-time OAuth consent, cached token after</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card" id="gmailtabotpreader">
+        <div class="card-head">
+          <span class="cname">GmailTabOtpReader</span>
+          <span class="tag">alternative &middot; needs signed-in profile</span>
+        </div>
+        <div class="card-body">
+          <p class="purpose">Opens Gmail's own web UI in a second tab of the same browser, searches, opens the email, reads the code off the rendered page, closes the tab. Needs Chrome launched against a profile already signed into Gmail (<code>chrome.user.data.dir</code>) &mdash; a one-time manual step, not something the suite can automate for itself.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= SUPPORT ================= -->
+
+    <section class="pkg" id="support">
+      <div class="pkg-head"><h2>Supporting classes</h2></div>
+
+      <article class="card" id="hooks">
+        <div class="card-head"><span class="cname">Hooks</span><span class="pkg-path">hooks</span></div>
+        <div class="card-body">
+          <p class="purpose"><code>@Before</code> launches Chrome (reading <code>chrome.user.data.dir</code> if set); <code>@After</code> quits it and, on failure, attaches a screenshot and routes the error to <b>ChatbotHelper</b> for a diagnosis.</p>
+        </div>
+      </article>
+
+      <article class="card" id="testcontext">
+        <div class="card-head"><span class="cname">TestContext</span><span class="pkg-path">context</span></div>
+        <div class="card-body">
+          <p class="purpose">A plain data holder, one instance per scenario (Cucumber-PicoContainer injects the same one into every step class). Carries the WebDriver plus everything captured early that a later step needs to check &mdash; product price, order ID, and so on.</p>
+        </div>
+      </article>
+
+      <article class="card" id="configreader">
+        <div class="card-head"><span class="cname">ConfigReader</span><span class="pkg-path">config</span></div>
+        <div class="card-body">
+          <p class="purpose">Reads <code>config.properties</code>; any key can be overridden by an environment variable of the same name. <code>getSecretFromEnv()</code> is how a secret's <b>name</b> lives in config while its actual value never does.</p>
+        </div>
+      </article>
+
+      <article class="card" id="chatbothelper">
+        <div class="card-head"><span class="cname">ChatbotHelper</span><span class="pkg-path">chatbot</span></div>
+        <div class="card-body">
+          <p class="purpose">Sends a failing scenario's name, step, and exception to ChatGPT and returns a short root-cause guess. An outage here degrades to a static message &mdash; it can never fail the test itself.</p>
+        </div>
+      </article>
+
+      <article class="card" id="utils">
+        <div class="card-head"><span class="cname">utils</span><span class="pkg-path">WaitUtils &middot; RetryUtils &middot; ValidationUtils</span></div>
+        <div class="card-body">
+          <ul class="methods">
+            <li><span class="m">WaitUtils</span><span class="d">builds the shared WebDriverWait; retries a stale-element read</span></li>
+            <li><span class="m">RetryUtils</span><span class="d">retries an action unless a success condition is already met &mdash; the anti-duplicate-order guard</span></li>
+            <li><span class="m">ValidationUtils</span><span class="d">price/quantity/discount-math assertions, price-text parsing</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card" id="exceptions">
+        <div class="card-head"><span class="cname">exceptions</span><span class="pkg-path">5 typed RuntimeExceptions</span></div>
+        <div class="card-body">
+          <p class="purpose">One per failure category, so a step can catch and log specifically instead of generically: <code>OtpTimeoutException</code>, <code>GmailAuthenticationException</code>, <code>ProductUnavailableException</code>, <code>CheckoutException</code>, <code>PaymentException</code>.</p>
+        </div>
+      </article>
+
+      <article class="card" id="testrunner">
+        <div class="card-head"><span class="cname">TestRunner</span><span class="pkg-path">runners</span></div>
+        <div class="card-body">
+          <p class="purpose">The JUnit 5 entry point &mdash; points Cucumber at the <code>features/</code> folder and the <code>com.flipkart.automation</code> glue package. Running <code>mvn test</code> starts here.</p>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <footer>com.flipkart.automation &middot; Selenium 4 &middot; Cucumber 7 &middot; Java 17</footer>
+</div>
+
+<script>
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+    var targets = links.map(function (a) {
+      return document.getElementById(a.getAttribute('href').slice(1));
+    });
+    function onScroll() {
+      var y = window.scrollY + 80;
+      var activeIdx = 0;
+      for (var i = 0; i < targets.length; i++) {
+        if (targets[i] && targets[i].offsetTop <= y) activeIdx = i;
+      }
+      links.forEach(function (a, i) { a.classList.toggle('active', i === activeIdx); });
+    }
+    document.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>

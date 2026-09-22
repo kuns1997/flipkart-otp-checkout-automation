@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head><title>Order Confirmation - Test Gateway</title></head>
+<body style="font-family:Arial,sans-serif;max-width:600px;margin:40px auto;">
+  <header style="background:#2874f0;color:#fff;padding:10px 20px;">
+    <strong>Flipkart Checkout - Test Payment Gateway</strong>
+  </header>
+
+  <div style="padding:20px;">
+    <div id="payment-success-banner" style="color:#388e3c;font-size:20px;font-weight:bold;">
+      Payment Done! Your order is confirmed.
+    </div>
+
+    <div style="margin-top:15px;">
+      <div>Product: <span id="order-product-name"><%= order.productName %></span></div>
+      <div>Order ID: <span id="order-id"><%= order.id %></span></div>
+      <div>Status: <span id="order-status"><%= order.status %></span></div>
+      <div>Amount: &#8377;<span id="order-amount"><%= order.amount %></span></div>
+      <div>Placed at: <span id="order-timestamp"><%= order.timestamp %></span></div>
+    </div>
+
+    <div id="delivery-address-summary" style="margin-top:15px;">
+      Delivering to: <%= order.addressSummary %>
+    </div>
+  </div>
+</body>
+</html>

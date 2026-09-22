@@ -1,0 +1,16 @@
+{
+  "name": "flipkart-checkout-sandbox",
+  "version": "1.0.0",
+  "description": "Local dummy/test payment gateway simulator. Real Flipkart has no test payment gateway, so the Selenium/Cucumber suite runs login, product search, cart, and checkout against the real site, then navigates here only for the payment step to reach a deterministic Payment Done / order confirmation outcome.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0"
+  }
+}

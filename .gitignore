@@ -1,0 +1,37 @@
+# Build output
+target/
+*.class
+
+# Real secrets - never commit. Only config.properties.example is tracked.
+src/test/resources/config.properties
+gmail-oauth-credentials.json
+gmail-token-store/
+tokens/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Logs & reports
+logs/
+*.log
+target/cucumber-reports/
+target/surefire-reports/
+
+# Local build-classpath convenience file (mvn dependency:build-classpath)
+cp.txt
+
+# Allure commandline binary auto-downloaded by the allure-maven plugin
+.allure/
+
+# Sandbox app (Node)
+sandbox-app/node_modules/
+sandbox-app/.env
+
+# OS
+.DS_Store
+Thumbs.db

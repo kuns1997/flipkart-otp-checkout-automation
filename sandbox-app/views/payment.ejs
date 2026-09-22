@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head><title>Payment - Test Gateway</title></head>
+<body style="font-family:Arial,sans-serif;max-width:600px;margin:40px auto;">
+  <header style="background:#2874f0;color:#fff;padding:10px 20px;">
+    <strong>Flipkart Checkout - Test Payment Gateway</strong>
+  </header>
+
+  <div style="padding:20px;">
+    <h3>Payment (Test / Dummy - no real transaction)</h3>
+    <div>Product: <span id="payment-product-name"><%= productName %></span></div>
+    <div>Amount payable: &#8377;<span id="payment-amount-display"><%= amount %></span></div>
+    <div id="payment-address-summary" style="color:#555;">Delivering to: <%= addressSummary %></div>
+
+    <% if (paymentError) { %>
+      <div id="payment-error" style="color:#b00020;margin:10px 0;">
+        Payment Failed: card declined. Please check your card details.
+      </div>
+    <% } %>
+
+    <form action="/payment/submit" method="POST">
+      <input type="hidden" name="amount" value="<%= amount %>"/>
+      <input type="hidden" name="productName" value="<%= productName %>"/>
+      <input type="hidden" name="addressSummary" value="<%= addressSummary %>"/>
+
+      <input id="name-on-card" name="nameOnCard" placeholder="Name on card" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <input id="card-number" name="cardNumber" placeholder="Card number" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <input id="cvv" name="cvv" placeholder="CVV" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <input id="expiry" name="expiry" placeholder="MM/YY" required style="width:100%;padding:8px;margin:6px 0;"/>
+      <button id="pay-btn" type="submit" style="padding:10px 20px;background:#fb641b;color:#fff;border:none;">PAY &#8377;<%= amount %></button>
+    </form>
+
+    <p style="color:#777;font-size:12px;">Use test card 4111111111111111 for a successful payment.</p>
+  </div>
+</body>
+</html>
