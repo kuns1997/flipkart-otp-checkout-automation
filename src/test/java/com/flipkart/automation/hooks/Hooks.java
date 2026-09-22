@@ -46,6 +46,15 @@ public class Hooks {
     @Before
     public void setUp(Scenario scenario) {
         log.info("===== Starting scenario: {} =====", scenario.getName());
+
+        // @api scenarios (PaymentApiSteps) hit the sandbox over plain HTTP and never touch
+        // testContext.getDriver() - skipping the browser launch for them saves a real Chrome +
+        // chromedriver process per scenario for no benefit, which matters on a memory-tight machine.
+        if (scenario.getSourceTagNames().contains("@api")) {
+            log.info("'@api' scenario - skipping browser launch (no Selenium needed for API-level tests).");
+            return;
+        }
+
         WebDriver driver = createDriver();
         driver.manage().window().maximize();
         testContext.setDriver(driver);
